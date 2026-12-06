@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Sommarstugan – Temperaturer</title>
+  <script src="https://plot.ly"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 12px;
+      background-color: #121212;
+      color: #f0f0f0;
+    }
+    h2 { margin: 4px 0 12px 0; font-size: 1.25rem; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border-left: 4px solid #4caf50;
+    }
+    .card-title { font-size: 0.75rem; color: #aaa; }
+    .card-val { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
+    #plot { width: 100%; height: 68vh; min-height: 400px; }
+    .info { font-size: 0.8rem; color: #888; margin-top: 8px; text-align: right; }
+  </style>
+</head>
+<body>
+  <h2>🌡️ Temperaturer i stugan</h2>
+  <div class="cards" id="cards"></div>
+  <div id="plot">Laddar temperaturdata...</div>
+  <div class="info" id="status"></div>
+
+  <script>
+    async function laddaData() {
+      try {
+        // Lägg till tidsstämpel i URL så mobilen alltid hämtar färskaste filen
+        const svar = await fetch('temperaturer.csv?t=' + Date.now());
+        const text = await svar.text();
+        const rader = text.trim().split('\n').slice(1);
+
+        const kanaler = {};
+        const senasteVarde = {};
+        let sistaTid = "";
+
+        for (const rad of rader) {
+          const delar = rad.split(';');
+          if (delar.length < 3) continue;
+          const tid = delar[0].trim();
+          const kanal = delar[1].trim();
+          const temp = parseFloat(delar[2]);
+
+          // Filtrera bort oanslutna kanaler (-60 °C)
+          if (isNaN(temp) || temp <= -55.0) continue;
+
+          if (!kanaler[kanal]) kanaler[kanal] = { x: [], y: [] };
+          kanaler[kanal].x.push(tid);
+          kanaler[kanal].y.push(temp);
+          senasteVarde[kanal] = { temp, tid };
+          sistaTid = tid;
+        }
+
+        // Rita snabbkort med senaste temperaturen överst
+        const cardsDiv = document.getElementById('cards');
+        cardsDiv.innerHTML = '';
+        Object.keys(senasteVarde).sort().forEach(k => {
+          const v = senasteVarde[k];
+          cardsDiv.innerHTML += `
+            <div class="card">
+              <div class="card-title">${k}</div>
+              <div class="card-val">${v.temp.toFixed(1)} °C</div>
+            </div>`;
+        });
+
+        // Bygg interaktiva linjer för Plotly
+        const traces = Object.keys(kanaler).sort().map(k => ({
+          x: kanaler[k].x,
+          y: kanaler[k].y,
+          name: k,
+          mode: 'lines+markers',
+          line: { shape: 'hv', width: 2.5 }, // Trappsteg mellan sparade 1°C-steg
+          marker: { size: 5 }
+        }));
+
+        const layout = {
+          paper_bgcolor: '#121212',
+          plot_bgcolor: '#1e1e1e',
+          font: { color: '#e0e0e0' },
+          margin: { l: 42, r: 12, t: 45, b: 40 },
+          dragmode: 'pan', // Gör det enkelt att dra/panorera med fingret
+          legend: { orientation: 'h', y: -0.18 },
+          yaxis: { title: '°C', gridcolor: '#333', fixedrange: false },
+          xaxis: {
+            gridcolor: '#333',
+            rangeselector: {
+              bgcolor: '#2a2a2a',
+              activecolor: '#4caf50',
+              font: { color: '#fff', size: 11 },
+              buttons: [
+                { count: 24, label: '24 tim', step: 'hour', stepmode: 'backward' },
+                { count: 7, label: '7 dgr', step: 'day', stepmode: 'backward' },
+                { count: 1, label: '1 mån', step: 'month', stepmode: 'backward' },
+                { step: 'all', label: 'Alla' }
+              ]
+            },
+            rangeslider: { visible: true, bgcolor: '#181818' }
+          }
+        };
+
+        document.getElementById('plot').innerHTML = '';
+        Plotly.newPlot('plot', traces, layout, {
+          responsive: true,
+          scrollZoom: true,
+          displayModeBar: true,
+          modeBarButtonsToRemove: ['lasso2d', 'select2d']
+        });
+
+        document.getElementById('status').innerText = 'Senaste sparade mätning: ' + sistaTid;
+      } catch (err) {
+        document.getElementById('plot').innerText = 'Kunde inte läsa temperaturer.csv: ' + err;
+      }
+    }
+    laddaData();
+  </script>
+</body>
+</html>
