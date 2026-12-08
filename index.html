@@ -4,7 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Sommarstugan – Temperaturer</title>
-  <script src="https://jsdelivr.net"></script>
+<script>>
+const s = document.createElement('script');
+s.scr =['https:', '', 'cdn.jsdelivr.net', 'npm', 'plotly.js-dist-min@2.53.2', 'plotly.min.js'].join('/');
+s.onload = () => laddaData();
+document.head.appendChild(s); 
+</script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 10px 12px; background: #121212; color: #f0f0f0; overscroll-behavior: none; }
     h2 { margin: 2px 0 8px 0; font-size: 1.2rem; }
@@ -159,7 +164,6 @@
       gd.addEventListener('touchend', e => { if (e.touches.length < 2) aktiv = false; }, { capture: true });
     }
 
-    laddaData();
   </script>
 </body>
 </html>
