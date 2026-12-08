@@ -6,59 +6,14 @@
   <title>Sommarstugan – Temperaturer</title>
   <script src="https://jsdelivr.net"></script>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      margin: 0;
-      padding: 10px 12px;
-      background-color: #121212;
-      color: #f0f0f0;
-      overscroll-behavior: none;
-    }
-    h2 {
-      margin: 2px 0 8px 0;
-      font-size: 1.2rem;
-    }
-    /* Egen legend ovanför grafen */
-    #custom-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: #1e1e1e;
-      border: 1px solid #333;
-      border-radius: 6px;
-      padding: 5px 9px;
-      font-size: 0.82rem;
-      cursor: pointer;
-      user-select: none;
-      transition: opacity 0.2s;
-    }
-    .legend-item.hidden {
-      opacity: 0.35;
-    }
-    .legend-color {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      flex-shrink: 0;
-    }
-    #plot {
-      width: 100%;
-      height: 74vh;
-      min-height: 420px;
-      touch-action: none; /* Tillåter vår egen 1- och 2-fingershantering */
-    }
-    .info {
-      font-size: 0.78rem;
-      color: #888;
-      margin-top: 6px;
-      text-align: right;
-    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 10px 12px; background: #121212; color: #f0f0f0; overscroll-behavior: none; }
+    h2 { margin: 2px 0 8px 0; font-size: 1.2rem; }
+    #custom-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; background: #1e1e1e; border: 1px solid #333; border-radius: 6px; padding: 5px 9px; font-size: 0.82rem; cursor: pointer; user-select: none; }
+    .legend-item.hidden { opacity: 0.35; }
+    .legend-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    #plot { width: 100%; height: 74vh; min-height: 420px; touch-action: none; }
+    .info { font-size: 0.78rem; color: #888; margin-top: 6px; text-align: right; }
   </style>
 </head>
 <body>
@@ -68,18 +23,16 @@
   <div class="info" id="status"></div>
 
   <script>
-    // Kanaldefinitioner: namn och färg i ordning T1 -> T8
     const KANAL_INFO = {
-      T1: { namn: 'Ute',          farg: '#2196f3' }, // Blå
-      T2: { namn: 'Kök',          farg: '#fdd835' }, // Gul
-      T3: { namn: 'DM termostat', farg: '#ff8a80' }, // Ljusröd
-      T4: { namn: 'DM element',   farg: '#b71c1c' }, // Mörkröd
-      T5: { namn: 'VR element',   farg: '#ff9800' }, // Orange
-      T6: { namn: 'Toan',         farg: '#ce93d8' }, // Ljuslila
-      T7: { namn: 'Förråd',       farg: '#6a1b9a' }, // Mörklila
-      T8: { namn: 'Källare',      farg: '#8d6e63' }  // Brun
+      T1: { namn: 'Ute',          farg: '#2196f3' },
+      T2: { namn: 'Kök',          farg: '#fdd835' },
+      T3: { namn: 'DM termostat', farg: '#ff8a80' },
+      T4: { namn: 'DM element',   farg: '#b71c1c' },
+      T5: { namn: 'VR element',   farg: '#ff9800' },
+      T6: { namn: 'Toan',         farg: '#ce93d8' },
+      T7: { namn: 'Förråd',       farg: '#6a1b9a' },
+      T8: { namn: 'Källare',      farg: '#8d6e63' }
     };
-
     const KANAL_ORDNING = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 
     async function laddaData() {
@@ -87,7 +40,6 @@
         const svar = await fetch('temperaturer.csv?t=' + Date.now());
         const text = await svar.text();
         const rader = text.trim().split('\n').slice(1);
-
         const raData = {};
         KANAL_ORDNING.forEach(k => raData[k] = []);
         let sistaTid = "";
@@ -95,150 +47,77 @@
         for (const rad of rader) {
           const delar = rad.split(';');
           if (delar.length < 3) continue;
-          const tid = delar[0].trim();
-          const kanal = delar[1].trim();
-          const temp = parseFloat(delar[2]);
-
+          const tid = delar[0].trim(), kanal = delar[1].trim(), temp = parseFloat(delar[2]);
           if (!raData[kanal] || isNaN(temp)) continue;
-
           raData[kanal].push({ tid, temp, trasig: temp < -35.0 });
           sistaTid = tid;
         }
 
-        const traces = [];
-        const kanalTraceIndex = {}; // Mappar T1 -> [indexNormal, indexTrasig]
-
+        const traces = [], kanalTraceIndex = {};
         KANAL_ORDNING.forEach(k => {
-          const info = KANAL_INFO[k];
-          const punkter = raData[k];
-
-          const normalX = [], normalY = [];
-          const trasigX = [], trasigY = [];
+          const info = KANAL_INFO[k], punkter = raData[k];
+          const nX = [], nY = [], tX = [], tY = [];
 
           for (let i = 0; i < punkter.length; i++) {
             const p = punkter[i];
             const prev = i > 0 ? punkter[i - 1] : null;
             const next = i < punkter.length - 1 ? punkter[i + 1] : null;
-
             if (p.trasig) {
-              // Bryt den heldragna linjen vid trasig punkt
-              normalX.push(p.tid);
-              normalY.push(null);
-
-              // Rita streckad linje från föregående punkt -> trasig punkt -> nästa punkt
-              if (prev && !prev.trasig) {
-                trasigX.push(prev.tid);
-                trasigY.push(prev.temp);
-              }
-              trasigX.push(p.tid);
-              trasigY.push(p.temp);
-              if (next && !next.trasig) {
-                trasigX.push(next.tid);
-                trasigY.push(next.temp);
-                trasigX.push(null);
-                trasigY.push(null);
-              } else if (!next) {
-                trasigX.push(null);
-                trasigY.push(null);
-              }
+              nX.push(p.tid); nY.push(null);
+              if (prev && !prev.trasig) { tX.push(prev.tid); tY.push(prev.temp); }
+              tX.push(p.tid); tY.push(p.temp);
+              if (next && !next.trasig) { tX.push(next.tid); tY.push(next.temp); tX.push(null); tY.push(null); }
+              else if (!next) { tX.push(null); tY.push(null); }
             } else {
-              normalX.push(p.tid);
-              normalY.push(p.temp);
+              nX.push(p.tid); nY.push(p.temp);
             }
           }
 
-          const idxNormal = traces.length;
-          traces.push({
-            x: normalX,
-            y: normalY,
-            name: info.namn,
-            mode: 'lines+markers',
-            connectgaps: false,
-            line: { shape: 'hv', width: 2.5, color: info.farg },
-            marker: { size: 4, color: info.farg },
-            showlegend: false
-          });
-
-          const idxTrasig = traces.length;
-          traces.push({
-            x: trasigX,
-            y: trasigY,
-            name: info.namn + ' (givarfel)',
-            mode: 'lines+markers',
-            connectgaps: false,
-            line: { shape: 'hv', width: 2, dash: 'dash', color: info.farg },
-            marker: { size: 5, symbol: 'x', color: info.farg },
-            showlegend: false
-          });
-
-          kanalTraceIndex[k] = [idxNormal, idxTrasig];
+          const idxN = traces.length;
+          traces.push({ x: nX, y: nY, name: info.namn, mode: 'lines+markers', connectgaps: false, line: { shape: 'hv', width: 2.5, color: info.farg }, marker: { size: 4, color: info.farg }, showlegend: false });
+          const idxT = traces.length;
+          traces.push({ x: tX, y: tY, name: info.namn + ' (fel)', mode: 'lines+markers', connectgaps: false, line: { shape: 'hv', width: 2, dash: 'dash', color: info.farg }, marker: { size: 5, symbol: 'x', color: info.farg }, showlegend: false });
+          kanalTraceIndex[k] = [idxN, idxT];
         });
 
-        // Bygg egen legend ovanför grafen
         const legendDiv = document.getElementById('custom-legend');
         legendDiv.innerHTML = '';
         const synlig = {};
-
         KANAL_ORDNING.forEach(k => {
           synlig[k] = true;
           const info = KANAL_INFO[k];
           const item = document.createElement('div');
           item.className = 'legend-item';
           item.innerHTML = `<span class="legend-color" style="background:${info.farg}"></span><span>${info.namn}</span>`;
-
           item.addEventListener('click', () => {
             synlig[k] = !synlig[k];
             item.classList.toggle('hidden', !synlig[k]);
             Plotly.restyle('plot', { visible: synlig[k] }, kanalTraceIndex[k]);
           });
-
           legendDiv.appendChild(item);
         });
 
         const layout = {
-          paper_bgcolor: '#121212',
-          plot_bgcolor: '#1e1e1e',
-          font: { color: '#e0e0e0' },
-          margin: { l: 42, r: 12, t: 42, b: 48 },
-          dragmode: 'pan',
-          showlegend: false,
-          yaxis: {
-            title: '°C',
-            range: [-15, 35],
-            gridcolor: '#333',
-            zeroline: true,
-            zerolinecolor: '#ffffff',
-            zerolinewidth: 3, // Fet 0-graderslinje
-            fixedrange: false
-          },
+          paper_bgcolor: '#121212', plot_bgcolor: '#1e1e1e', font: { color: '#e0e0e0' },
+          margin: { l: 42, r: 12, t: 42, b: 48 }, dragmode: 'pan', showlegend: false,
+          yaxis: { title: '°C', range: [-15, 35], gridcolor: '#333', zeroline: true, zerolinecolor: '#ffffff', zerolinewidth: 3, fixedrange: false },
           xaxis: {
-            gridcolor: '#333',
-            showticklabels: true,
+            gridcolor: '#333', showticklabels: true, rangeslider: { visible: false },
             rangeselector: {
-              bgcolor: '#2a2a2a',
-              activecolor: '#4caf50',
-              font: { color: '#fff', size: 11 },
+              bgcolor: '#2a2a2a', activecolor: '#4caf50', font: { color: '#fff', size: 11 },
               buttons: [
                 { count: 24, label: '24 tim', step: 'hour', stepmode: 'backward' },
                 { count: 7, label: '7 dgr', step: 'day', stepmode: 'backward' },
                 { count: 1, label: '1 mån', step: 'month', stepmode: 'backward' },
                 { step: 'all', label: 'Alla' }
               ]
-            },
-            rangeslider: { visible: false }
+            }
           }
         };
 
         const plotDiv = document.getElementById('plot');
         plotDiv.innerHTML = '';
-
-        await Plotly.newPlot(plotDiv, traces, layout, {
-          responsive: true,
-          scrollZoom: true,
-          displayModeBar: true,
-          modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d']
-        });
-
+        await Plotly.newPlot(plotDiv, traces, layout, { responsive: true, scrollZoom: true, displayModeBar: true, modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d'] });
         aktiveraTvafingersZoom(plotDiv);
         document.getElementById('status').innerText = 'Senaste sparade mätning: ' + sistaTid;
       } catch (err) {
@@ -246,49 +125,41 @@
       }
     }
 
-    // Egen hantering av 2-fingers nypzoom (horisontellt & vertikalt oberoende)
     function aktiveraTvafingersZoom(gd) {
-      let startDistX = 0, startDistY = 0;
-      let startXRange = null, startYRange = null;
-      let arTvafinger = false;
-
-      gd.addEventListener('touchstart', function(e) {
+      let sDistX = 0, sDistY = 0, sXRange = null, sYRange = null, aktiv = false;
+      gd.addEventListener('touchstart', e => {
         if (e.touches.length === 2) {
-          arTvafinger = true;
-          e.preventDefault();
-          e.stopPropagation();
-
-          startDistX = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
-          startDistY = Math.abs(e.touches[0].clientY - e.touches[1].clientY);
-
-          const xAx = gd._fullLayout.xaxis;
-          const yAx = gd._fullLayout.yaxis;
-          startXRange = [new Date(xAx.range[0]).getTime(), new Date(xAx.range[1]).getTime()];
-          startYRange = [yAx.range[0], yAx.range[1]];
+          aktiv = true; e.preventDefault(); e.stopPropagation();
+          sDistX = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
+          sDistY = Math.abs(e.touches[0].clientY - e.touches[1].clientY);
+          const xAx = gd._fullLayout.xaxis, yAx = gd._fullLayout.yaxis;
+          sXRange = [new Date(xAx.range[0]).getTime(), new Date(xAx.range[1]).getTime()];
+          sYRange = [yAx.range[0], yAx.range[1]];
         }
       }, { passive: false, capture: true });
 
-      gd.addEventListener('touchmove', function(e) {
-        if (arTvafinger && e.touches.length === 2) {
-          e.preventDefault();
-          e.stopPropagation();
-
-          const currDistX = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
-          const currDistY = Math.abs(e.touches[0].clientY - e.touches[1].clientY);
-          const update = {};
-
-          // Horisontell zoom (om fingrarna är minst 25px isär i sidled)
-          if (startDistX > 25 && currDistX > 10) {
-            const scaleX = startDistX / currDistX;
-            const midX = (startXRange[0] + startXRange[1]) / 2;
-            const halfSpanX = ((startXRange[1] - startXRange[0]) / 2) * scaleX;
-            update['xaxis.range'] = [
-              new Date(midX - halfSpanX).toISOString().replace('T', ' ').slice(0, 19),
-              new Date(midX + halfSpanX).toISOString().replace('T', ' ').slice(0, 19)
-            ];
+      gd.addEventListener('touchmove', e => {
+        if (aktiv && e.touches.length === 2) {
+          e.preventDefault(); e.stopPropagation();
+          const cDistX = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
+          const cDistY = Math.abs(e.touches[0].clientY - e.touches[1].clientY);
+          const upd = {};
+          if (sDistX > 25 && cDistX > 10) {
+            const scX = sDistX / cDistX, mX = (sXRange[0] + sXRange[1]) / 2, hX = ((sXRange[1] - sXRange[0]) / 2) * scX;
+            upd['xaxis.range'] = [new Date(mX - hX).toISOString().replace('T', ' ').slice(0, 19), new Date(mX + hX).toISOString().replace('T', ' ').slice(0, 19)];
           }
+          if (sDistY > 25 && cDistY > 10) {
+            const scY = sDistY / cDistY, mY = (sYRange[0] + sYRange[1]) / 2, hY = ((sYRange[1] - sYRange[0]) / 2) * scY;
+            upd['yaxis.range'] = [mY - hY, mY + hY];
+          }
+          if (Object.keys(upd).length > 0) Plotly.relayout(gd, upd);
+        }
+      }, { passive: false, capture: true });
 
-          // Vertikal zoom (om fingrarna är minst 25px isär i höjdled)
-          if (startDistY > 25 && currDistY > 10) {
-            const scaleY = startDistY / currDistY;
-            const midY = (startYRange[0] + startYRange[1]) / 2;
+      gd.addEventListener('touchend', e => { if (e.touches.length < 2) aktiv = false; }, { capture: true });
+    }
+
+    laddaData();
+  </script>
+</body>
+</html>
